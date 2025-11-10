@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/webp" href="https://files.catbox.moe/bzfruc.webp">
+
+    <title>KAKO & REM | Gilded Saga</title>
+    <!-- Tailwind CSS CDN --><script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts (Cinzel for headers, Inter for body) --><link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- three.js Library for 3D Embers --><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <style>
+        /* 3D Canvas for Embers */
+        #particle-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0; /* Sits behind content, on top of video overlay */
+        }
+
+        /* Video Background Class */
+        .video-background {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            object-fit: cover;
+            z-index: -2; /* Behind the overlay */
+            animation: slow-zoom 40s ease-in-out infinite alternate;
+        }
+
+        /* Base dark theme */
+        body {
+            font-family: 'Inter', sans-serif;
+            color: #d1d5db; /* Light Gray */
+            position: relative;
+        }
+
+        /* Dark overlay */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.5); /* Even darker overlay */
+            z-index: -1; /* Sits on top of video, behind particles */
+        }
+
+        /* Header font */
+        .font-header {
+            font-family: 'Cinzel', serif;
+        }
+
+        /* Header-specific animations */
+        .header-pulse-red {
+            animation: pulse-header-red 4s ease-in-out infinite;
+        }
+        .header-pulse-blue {
+            animation: pulse-header-blue 4s ease-in-out infinite;
+        }
+
+        /* Glassmorphism card style (UPDATED FOR DARKER, MORE AESTHETIC) */
+        .glass-card {
+            background-color: rgba(5, 5, 8, 0.7); /* Much darker */
+            backdrop-filter: blur(15px); /* Increased blur */
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.05); /* Very faint border for definition */
+            border-radius: 0.75rem; 
+            transition: all 0.3s ease-in-out;
+            overflow: hidden;
+            position: relative; 
+            z-index: 10; 
+            box-shadow: 0 0 0 2px transparent; /* Initial transparent glow */
+        }
+
+        /* Character Card specific styles */
+        .char-card {
+            cursor: pointer;
+            transform: scale(1);
+            perspective: 1000px;
+        }
+        
+        /* Parallax inner container */
+        .parallax-inner {
+            transition: transform 0.1s ease-out; 
+            will-change: transform;
+        }
+
+        /* Pulsing animations for cards (UPDATED FOR SUBTLER GLOWS) */
+        .char-card-dante {
+            animation: pulse-card-red 5s ease-in-out infinite;
+        }
+        .char-card-vergil {
+            animation: pulse-card-blue 5s ease-in-out infinite;
+        }
+
+        /* Hover effects (UPDATED FOR STRONGER GLOWS) */
+        .char-card-dante:hover {
+            transform: scale(1.03);
+            box-shadow: 0 0 60px 15px rgba(239, 68, 68, 0.6), inset 0 0 20px 5px rgba(239, 68, 68, 0.3); 
+            animation: none; /* Stop pulsing animation on hover */
+        }
+        
+        .char-card-vergil:hover {
+            transform: scale(1.03);
+            box-shadow: 0 0 60px 15px rgba(59, 130, 246, 0.6), inset 0 0 20px 5px rgba(59, 130, 246, 0.3); 
+            animation: none; 
+        }
+
+        /* "Souls-like" Button Style */
+        .souls-button {
+            background-color: #1a1a1a; 
+            border: 1px solid #444;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.5), 0 0 0 0 rgba(255, 215, 0, 0.5); 
+            color: #d1d5db;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .souls-button::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            border: 2px solid transparent;
+            border-radius: 0.5rem; 
+            box-sizing: border-box;
+            animation: pulse-gold 3s ease-in-out infinite;
+            transition: all 0.3s ease;
+        }
+        .souls-button:hover::before {
+            animation: none;
+            border-color: #FFD700; 
+            box-shadow: 0 0 15px 5px rgba(255, 215, 0, 0.7);
+        }
+        .souls-button:hover {
+            background-color: #2a2a2a;
+            color: #ffffff;
+            text-shadow: 0 0 8px rgba(255, 215, 0, 0.8);
+        }
+
+        /* Modal (Popup) styles */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 90;
+            background-color: rgba(0, 0, 0, 0.8); 
+            backdrop-filter: blur(8px); 
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease-in-out;
+        }
+        .modal-content {
+            background-color: rgba(10, 10, 15, 0.8); 
+            max-height: 80vh;
+            overflow-y: auto;
+            opacity: 0;
+            transform: scale(0.95) translateY(-30px);
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            border-radius: 1rem;
+            padding: 2.5rem;
+            max-width: 600px;
+            width: 90%; 
+
+            /* HIDE SCROLLBAR */
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .modal-content::-webkit-scrollbar {
+            display: none;
+        }
+        
+        .modal.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+        .modal.active .modal-content {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+        }
+        
+        /* Letter content styling */
+        .letter-content h2 {
+            font-family: 'Cinzel', serif;
+            font-size: 1.6rem;
+            line-height: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 1.2rem;
+            color: #d1d5db; 
+        }
+        .letter-content p {
+            font-size: 1.05rem; 
+            line-height: 1.8; 
+            margin-bottom: 1.2rem;
+            color: #e5e7eb; 
+        }
+        .letter-content .signature {
+            font-size: 1.3rem;
+            font-weight: 700;
+            font-family: 'Cinzel', serif;
+            margin-top: 2rem; 
+        }
+
+        /* Weapon PNG Styling */
+        .weapon-icon {
+            height: 3.5rem; 
+            width: auto;
+            display: inline-block;
+            vertical-align: middle;
+            margin: 0 0.5rem;
+            filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.3));
+        }
+        .weapon-yamato { transform: scaleX(-1); }
+
+
+        /* Custom Animations for entry */
+        @keyframes slideInFromLeft {
+            from { opacity: 0; transform: translateX(-100px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes slideInFromRight {
+            from { opacity: 0; transform: translateX(100px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        .animate-slide-in-left {
+            animation: slideInFromLeft 1s ease-out forwards;
+        }
+        .animate-slide-in-right {
+            animation: slideInFromRight 1s ease-out forwards;
+        }
+
+        /* NEW/UPDATED Keyframes for pulsing and zooming */
+        @keyframes slow-zoom {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.05); }
+        }
+        /* UPDATED Card Pulsing Glows */
+        @keyframes pulse-card-red {
+            0%, 100% { box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2), inset 0 0 10px 3px rgba(239, 68, 68, 0.1); }
+            50% { box-shadow: 0 0 15px 5px rgba(239, 68, 68, 0.4), inset 0 0 25px 8px rgba(239, 68, 68, 0.2); }
+        }
+        @keyframes pulse-card-blue {
+            0%, 100% { box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2), inset 0 0 10px 3px rgba(59, 130, 246, 0.1); }
+            50% { box-shadow: 0 0 15px 5px rgba(59, 130, 246, 0.4), inset 0 0 25px 8px rgba(59, 130, 246, 0.2); }
+        }
+
+        @keyframes pulse-header-red {
+            0%, 100% { filter: drop-shadow(0 0 4px rgba(239, 68, 68, 0.5)); }
+            50% { filter: drop-shadow(0 0 12px rgba(239, 68, 68, 1)); }
+        }
+        @keyframes pulse-header-blue {
+            0%, 100% { filter: drop-shadow(0 0 4px rgba(59, 130, 246, 0.5)); }
+            50% { filter: drop-shadow(0 0 12px rgba(59, 130, 246, 1)); }
+        }
+        @keyframes pulse-gold {
+            0%, 100% { border-color: rgba(255, 215, 0, 0.4); box-shadow: 0 0 10px 0px rgba(255, 215, 0, 0.4); }
+            50% { border-color: rgba(255, 215, 0, 0.8); box-shadow: 0 0 20px 5px rgba(255, 215, 0, 0.6); }
+        }
+
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Overall Website Background Video --><video autoplay loop muted playsinline class="video-background">
+        <source src="https://files.catbox.moe/k6fe9h.mp4" type="video/mp4">
+        Your browser does not support the video tag.
+    </video>
+
+    <!-- 3D Particle Canvas --><canvas id="particle-canvas"></canvas>
+
+    <!-- Header (z-index 50) --><header class="sticky top-0 z-50 bg-black/50 backdrop-blur-xl shadow-2xl shadow-black/30">
+        <nav class="container mx-auto flex items-center justify-center px-6 py-4">
+            <div class="font-header text-3xl md:text-4xl font-bold text-white text-center flex items-center justify-center flex-wrap">
+                <img src="https://files.catbox.moe/re7fxy.png" alt="Rebellion" class="weapon-icon h-12 md:h-14 -mr-2 md:-mr-4 rotate-12 header-pulse-red" />
+                <span class="text-red-400 drop-shadow-lg shadow-red-700/50 header-pulse-red">KAKO</span>
+                <span class="text-gray-400 mx-3">&</span>
+                <span class="text-blue-400 drop-shadow-lg shadow-blue-700/50 header-pulse-blue">REM</span>
+                <img src="https://files.catbox.moe/ushf0o.png" alt="Yamato" class="weapon-icon h-12 md:h-14 -ml-2 md:-ml-4 -rotate-12 header-pulse-blue" />
+                <p class="w-full text-sm font-normal text-gray-500 tracking-widest mt-1">A BOND FORGED IN CHAOS</p>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Content Area (z-index 10) --><main class="flex-grow container mx-auto p-4 md:p-8 flex items-center z-10">
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12 w-full">
+            
+            <!-- Dante (KAKO) Card --><div id="card-dante" class="glass-card char-card char-card-dante animate-slide-in-left">
+                <!-- NEW: Parallax inner container --><div class="parallax-inner">
+                    <video autoplay loop muted playsinline class="w-full h-auto border-b border-gray-700/50">
+                        <source src="https://files.catbox.moe/ld17nw.mp4" type="video/mp4">
+                        Your browser does not support the video tag.
+                    </video>
+                    <div class="p-6">
+                        <h2 class="font-header text-4xl font-bold text-red-400 mb-2 text-center">KAKO as Dante</h2>
+                        <p class="text-center text-red-300 text-lg mb-4">"This party's getting crazy!"</p>
+                        
+                        <button class="souls-button w-full py-3 px-6 rounded-lg font-header font-bold">
+                            Read Dante's Letter
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Vergil (REM) Card --><div id="card-vergil" class="glass-card char-card char-card-vergil animate-slide-in-right">
+                <!-- NEW: Parallax inner container --><div class="parallax-inner">
+                    <video autoplay loop muted playsinline class="w-full h-auto border-b border-gray-700/50">
+                        <source src="https://files.catbox.moe/5bw80p.mp4" type="video/mp4">
+                        Your browser does not support the video tag.
+                    </video>
+                    <div class="p-6">
+                        <h2 class="font-header text-4xl font-bold text-blue-400 mb-2 text-center">REM as Vergil</h2>
+                        <p class="text-center text-blue-300 text-lg mb-4">"I need more power!"</p>
+
+                        <button class="souls-button w-full py-3 px-6 rounded-lg font-header font-bold">
+                            Read Vergil's Letter
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Footer (z-index 10) --><footer class="text-center py-6 mt-8 bg-black/60 backdrop-blur-xl z-10">
+        <p class="text-gray-500">&copy; KAKO & REM. Style_ over_ substance.</p>
+    </footer>
+
+    
+    <!-- MODALS (Popups) (z-index 90) --><!-- Vergil's Letter Modal --><div id="modal-vergil" class="modal">
+        <div class="modal-content glass-card letter-content shadow-2xl shadow-blue-500/30 border-2 border-blue-700">
+            <h1 class="font-header text-3xl md:text-4xl font-bold text-blue-400 mb-6 flex items-center justify-center flex-wrap">
+                <img src="https://files.catbox.moe/ushf0o.png" alt="Yamato" class="weapon-icon h-10 -mr-2 -rotate-6" />
+                A Letter From <span class="ml-2">Vergil</span>
+            </h1>
+            
+            <h2>To my foolish younger brother...</h2>
+            <p>Dante,</p>
+            <p>It seems our paths are destined to cross, drawn together by the very blood we share. I walk a path in search of ultimate power—the power our father left behind. It is the only thing that matters.</p>
+            <p>Without power, we are nothing. We cannot protect anyone, not even ourselves. You squander your potential with trivialities, content to play the fool, drowning in the very human world you claim to protect.</p>
+            <p>And yet... I concede, you possess a strength I do not. A 'style' all your own that, infuriatingly, grants you victory. Perhaps it is that human heart you cling to. Or perhaps it is just dumb luck.</p>
+            <p>Do not mistake this for sentiment. This is a challenge. Our battle is not over. It is the only bond we truly need. Grow stronger. Find your motivation. Do not disappoint me.</p>
+            <p>Until we meet again,</p>
+            <p class="signature text-blue-400">Vergil (REM)</p>
+
+            <button data-close-modal="modal-vergil" class="souls-button mt-8 w-full py-2 px-6 rounded-lg font-header font-bold">
+                Close
+            </button>
+        </div>
+    </div>
+
+    <!-- Dante's Letter Modal --><div id="modal-dante" class="modal">
+        <div class="modal-content glass-card letter-content shadow-2xl shadow-red-500/30 border-2 border-red-700">
+            <h1 class="font-header text-3xl md:text-4xl font-bold text-red-400 mb-6 flex items-center justify-center flex-wrap">
+                <img src="https://files.catbox.moe/re7fxy.png" alt="Rebellion" class="weapon-icon h-10 -mr-2 rotate-6" />
+                A Letter From <span class="ml-2">Dante</span>
+            </h1>
+            
+            <h2>About that 'motivation' you're looking for...</h2>
+            <p>Vergil,</p>
+            <p>Nice to hear from you, stranger. Though I gotta say, your letters are just as stuffy as your coat. More power, more power... you sound like a broken record. You know, there's more to life than just a sharp sword and a bad attitude.</p>
+            <p>Don't get me wrong. I get it. We've got a... 'complicated' family. And this demon-slaying business isn't just for kicks. But you take it all so seriously. You're missing the party, buddy. You should try this pizza sometime.</p>
+            <p>This 'bond' you're talking about? It's not just about fighting. But hey, if a good scrap is the only way I can get you to show up for a family reunion, then bring it on.</p>
+            <p>Just try not to lose so spectacularly next time. This party's getting crazy! Until then, I'll be here, keeping the real scum off the streets.</p>
+            <p class="signature text-red-400">Dante (KAKO)</p>
+
+            <button data-close-modal="modal-dante" class="souls-button mt-8 w-full py-2 px-6 rounded-lg font-header font-bold">
+                Close
+            </button>
+        </div>
+    </div>
+
+
+    <!-- JavaScript for Modals & 3D Embers --><script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // --- Modal Logic ---
+
+            const vergilModal = document.getElementById('modal-vergil');
+            const danteModal = document.getElementById('modal-dante');
+            const vergilCard = document.getElementById('card-vergil');
+            const danteCard = document.getElementById('card-dante');
+            const openVergilLetterBtn = vergilCard.querySelector('button');
+            const openDanteLetterBtn = danteCard.querySelector('button');
+            const closeButtons = document.querySelectorAll('[data-close-modal]');
+
+            openVergilLetterBtn.addEventListener('click', (event) => {
+                event.stopPropagation();
+                vergilModal.classList.add('active');
+            });
+            openDanteLetterBtn.addEventListener('click', (event) => {
+                event.stopPropagation();
+                danteModal.classList.add('active');
+            });
+            closeButtons.forEach(button => {
+                button.addEventListener('click', (event) => {
+                    event.stopPropagation();
+                    const modalId = button.getAttribute('data-close-modal');
+                    document.getElementById(modalId).classList.remove('active');
+                });
+            });
+            [vergilModal, danteModal].forEach(modal => {
+                modal.addEventListener('click', (event) => {
+                    if (event.target === modal) {
+                        modal.classList.remove('active');
+                    }
+                });
+            });
+
+            // --- NEW: 3D Parallax Card Effect ---
+            const cards = document.querySelectorAll('.char-card');
+            cards.forEach(card => {
+                const inner = card.querySelector('.parallax-inner');
+                if (!inner) return;
+
+                card.addEventListener('mousemove', (e) => {
+                    const rect = card.getBoundingClientRect();
+                    const x = e.clientX - rect.left;
+                    const y = e.clientY - rect.top;
+
+                    const width = rect.width;
+                    const height = rect.height;
+
+                    // Calculate rotation angles (keep them subtle)
+                    const rotateX = (-(y - height / 2) / height) * 10; // Max 5 degrees
+                    const rotateY = ((x - width / 2) / width) * 10;   // Max 5 degrees
+
+                    inner.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(1.05)`;
+                });
+
+                card.addEventListener('mouseleave', () => {
+                    inner.style.transform = 'rotateX(0) rotateY(0) scale(1)';
+                });
+            });
+
+
+            // --- three.js Particle System ---
+
+            let scene, camera, renderer, particles;
+            const particleCount = 5000;
+            const canvas = document.getElementById('particle-canvas');
+
+            function initThree() {
+                // Scene
+                scene = new THREE.Scene();
+
+                // Camera
+                camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+                camera.position.z = 2;
+
+                // Renderer
+                renderer = new THREE.WebGLRenderer({
+                    canvas: canvas,
+                    alpha: true // Transparent background
+                });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+
+                // Particle Geometry
+                const geometry = new THREE.BufferGeometry();
+                const positions = [];
+                const colors = [];
+                
+                const color = new THREE.Color();
+                
+                const red = new THREE.Color(0xef4444);
+                const blue = new THREE.Color(0x3b82f6);
+                const gold = new THREE.Color(0xffd700);
+                
+                for (let i = 0; i < particleCount; i++) {
+                    positions.push((Math.random() - 0.5) * 10); // x
+                    positions.push((Math.random() - 0.5) * 10); // y
+                    positions.push((Math.random() - 0.5) * 10); // z
+
+                    // Assign colors - mostly dim gold/white, with hints of red and blue
+                    const r = Math.random();
+                    if (r < 0.05) {
+                        color.set(red); // 5% chance of red
+                    } else if (r < 0.1) {
+                        color.set(blue); // 5% chance of blue
+                    } else if (r < 0.2) {
+                        color.set(gold); // 10% chance of gold
+                    } else {
+                        color.set(0xaaaaaa); // 80% chance of dim white/gray
+                    }
+                    colors.push(color.r, color.g, color.b);
+                }
+
+                geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+                geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+
+                // Particle Material
+                const material = new THREE.PointsMaterial({
+                    size: 0.015,
+                    vertexColors: true,
+                    blending: THREE.AdditiveBlending,
+                    transparent: true,
+                    opacity: 0.7
+                });
+
+                // Create Points
+                particles = new THREE.Points(geometry, material);
+                scene.add(particles);
+
+                // Handle Window Resize
+                window.addEventListener('resize', onWindowResize, false);
+                
+                // Start Animation
+                animate();
+            }
+
+            function animate() {
+                requestAnimationFrame(animate);
+
+                // Particle animation
+                const time = Date.now() * 0.0001;
+                particles.rotation.x = time * 0.2;
+                particles.rotation.y = time * 0.15;
+
+                // Camera animation (slow drift)
+                camera.position.x += Math.sin(time * 0.5) * 0.0005;
+                camera.position.y += Math.cos(time * 0.4) * 0.0005;
+                camera.lookAt(scene.position);
+
+                renderer.render(scene, camera);
+            }
+
+            function onWindowResize() {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+
+            // Start the 3D magic
+            initThree();
+        });
+    </script>
+
+</body>
+</html>
